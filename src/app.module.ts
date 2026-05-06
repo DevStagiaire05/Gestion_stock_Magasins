@@ -1,12 +1,37 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+
+
+import { ProductModule } from './product/product.module';
+import { StoreModule } from './store/store.module';
+import { StockModule } from './stock/stock.module';
+import { MovementModule } from './movement/movement.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
-      isGlobal: true, // Rend les variables d'env disponibles partout sans ré-import
-      envFilePath: '.env',
+      isGlobal: true,
     }),
+
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres',
+        host: config.get('DB_HOST'),
+        port: config.get<number>('DB_PORT'),
+        username: config.get('DB_USER'),
+        password: config.get('DB_PASS'),
+        database: config.get('DB_NAME'),
+        autoLoadEntities: true,
+        synchronize: true,
+      }),
+    }),
+
+    ProductModule,
+    StoreModule,
+    StockModule,
+    MovementModule,
   ],
 })
 export class AppModule {}
