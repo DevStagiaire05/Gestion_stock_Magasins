@@ -2,11 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
-
-import { ProductModule } from './product/product.module';
-import { StoreModule } from './store/store.module';
-import { StockModule } from './stock/stock.module';
-import { MovementModule } from './movement/movement.module';
+import { ProductModule } from './products/product.module';
+import { StoreModule } from './stores/store.module';
+import { StockModule } from './stocks/stock.module';
+import { MovementModule } from './stock-movements/movement.module';
 
 @Module({
   imports: [
