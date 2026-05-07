@@ -5,6 +5,7 @@ import {
     ManyToOne,
     CreateDateColumn,
     Unique,
+    UpdateDateColumn
 } from 'typeorm';
 
 import { Product } from '../../products/entities/product.entity';
@@ -28,4 +29,7 @@ import { Store } from '../../stores/entities/store.entity';
 
         @CreateDateColumn()
         createdAt!: Date;
+
+        @UpdateDateColumn()
+        updatedAt!: Date;
     }
