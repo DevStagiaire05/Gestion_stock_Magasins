@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MovementController } from './movement.controller';
-import { MovementService } from './movement.service';
+import { MovementService } from './stock-movements.service';
 
 @Module({
   controllers: [MovementController],
