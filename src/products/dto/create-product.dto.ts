@@ -24,5 +24,5 @@ export class CreateProductDto{
 
     @IsNumber()
     @IsPositive()
-    unitPrince!: number;
+    unitPrice!: number;
 }
