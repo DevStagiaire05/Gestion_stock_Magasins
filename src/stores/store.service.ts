@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {Repository} from 'typeorm';
 
 import {CreateStoreDto} from './dto/create-store.dto';
+import { UpdateStoreDto } from './dto/update-store.dto';
 import {Store} from './entities/store.entity';
 
 
@@ -32,5 +33,16 @@ export class StoreService {
                     throw new NotFoundException('Ce magasin n\'existe pas encore');
                 }
                 return store;
+            }
+
+            async update(id:string, dto:UpdateStoreDto): Promise<Store>{
+                const store = await this.findOne(id);
+                Object.assign(store, dto);
+                return this.storeRepository.save(store);
+            }
+
+            async remove(id:string): Promise<void>{
+                const store = await this.findOne(id);
+                await this.storeRepository.remove(store);
             }
         }

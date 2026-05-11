@@ -7,6 +7,11 @@ import { StoreModule } from './stores/store.module';
 import { StockModule } from './stocks/stock.module';
 import { MovementModule } from './stock-movements/movement.module';
 
+import { Product } from './products/entities/product.entity';
+import { Stock } from './stocks/entities/stock.entity';
+import { Store } from './stores/entities/store.entity';
+import { StockMovement } from './stock-movements/entities/stock-movement.entity';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -17,13 +22,14 @@ import { MovementModule } from './stock-movements/movement.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
-        host: config.get('DB_HOST'),
-        port: config.get<number>('DB_PORT'),
-        username: config.get('DB_USER'),
-        password: config.get('DB_PASS'),
-        database: config.get('DB_NAME'),
+        host: config.get<string>('DB_HOST'),
+        port: Number(config.get<string>('DB_PORT')),
+        username: config.get<string>('DB_USERNAME'),
+        password: config.get<string>('DB_PASSWORD'),
+        database: config.get<string>('DB_NAME'),
+        entities: [Product,Stock,Store,StockMovement],
         autoLoadEntities: true,
-        synchronize: true,
+        synchronize: config.get<string>('DB_SYNCHRONIZE')==='true',
       }),
     }),
 

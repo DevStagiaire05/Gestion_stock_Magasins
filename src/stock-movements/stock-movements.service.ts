@@ -5,6 +5,8 @@ import { Product } from '@/products/entities/product.entity';
 import { Store } from '@/stores/entities/store.entity';
 import { Stock } from '@/stocks/entities/stock.entity';
 import {StockMovement, StockMovementType} from './entities/stock-movement.entity';
+import { CreateStockInDto } from './dto/create-stock-in.dto';
+import { CreateStockOutDto } from './dto/create-stock-out.dto';
 import {TransferStockDto} from './dto/transfer-stock.dto';
 
 
@@ -12,88 +14,151 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
     export class StockMovementsService {
             constructor(private readonly dataSource: DataSource){}
 
-            async transfer(dto: TransferStockDto): Promise<StockMovement> {
-                if(dto.fromStoreId === dto.toStoreId){
-                    throw new BadRequestException('Le magasin source et le magasin destination doivent être différents ');
-                }
-                
-                const queryRunner = this.dataSource.createQueryRunner();
 
-                await queryRunner.connect();
-                await queryRunner.startTransaction();
+            findAll(){
+                return this.dataSource.manager.find(StockMovement,{
+                    relations:['product','fromStoreId','toStoreId',],
+                    order: {createdAt: 'DESC'},
+                });
+            }
 
-                try{
-                    //cherche le produit
-                    const product = await queryRunner.manager.findOne(Product,{where: {id: dto.productId},});
-                    if(!product){
-                        throw new NotFoundException('Ce produit est introuvable');
-                    }
-                    //cherche le magasin source
-                    const fromStore = await queryRunner.manager.findOne(Store,{where: {id: dto.fromStoreId},});
-                    if(!fromStore){
-                        throw new NotFoundException('Magasin source introuvable');
-                    }
-                    //cherche le magasion destination
-                    const toStore = await queryRunner.manager.findOne(Store, {where: {id: dto.toStoreId}});
-                    if(!toStore){
-                        throw new NotFoundException('Magasin destination introuvable');
-                    }
-                    //vérifier l'état de stock
-                    const sourceStock = await queryRunner.manager.findOne(Stock,
-                        {where: {
-                            product: {id: dto.productId},
-                            store: {id: dto.fromStoreId}
-                        },
-                         relations: ['product', 'store']
+            async createIn(dto: CreateStockInDto){
+                    const queryRunner = this.dataSource.createQueryRunner();
+                    await queryRunner.connect();
+                    await queryRunner.startTransaction();
+
+                    try{
+
+                        const product = await queryRunner.manager.findOne(Product, {where: {id : dto.productId}});
+                        const toStore = await queryRunner.manager.findOne(Store, {where: {id : dto.toStoreId}});
+
+                        if(!product) throw new NotFoundException ('Ce produit n\'existe pas encore, désolé');
+                        if(!toStore) throw new NotFoundException('il semble que ce magasion de destination est introuvable');
+
+                        let stock = await queryRunner.manager.findOne(Stock, {
+                            where : {product : {id: product.id}, store: {id: toStore.id}}});
+
+                        if(!stock) stock = queryRunner.manager.create(Stock, {product, store : toStore, quantity:0});
+
+                        stock.quantity += dto.quantity;
+                        await queryRunner.manager.save(stock);
+
+                        const movement = queryRunner.manager.create(StockMovement,{
+                            product,
+                            toStore,
+                            type: StockMovementType.IN,
+                            quantity: dto.quantity,
+                            reason : `Transfert entrant - ${dto.reason || ''}`,
                         });
 
+                        const result = await queryRunner.manager.save(movement);
+                        await queryRunner.commitTransaction();
+                        return result;
+
+                    }catch(err){
+                        await queryRunner.rollbackTransaction();
+                        throw err;
+                    }finally {
+                        await queryRunner.release();
+                    }
+            }
+
+            async createOut(dto: CreateStockOutDto){
+                   const queryRunner = this.dataSource.createQueryRunner();
+                   await queryRunner.connect();
+                   await queryRunner.startTransaction();
+
+                   try{
+
+                        const product = await queryRunner.manager.findOne(Product,{where: {id: dto.productId}});
+                        const fromStore= await queryRunner.manager.findOne(Store,{where: {id: dto.fromStoreId}});
+
+                        if(!product) throw new NotFoundException('Ce produit est introuvable dans le magasin');
+                        if(!fromStore) throw new NotFoundException('Le magasin source est introuvable');
+
+                        const stock = await queryRunner.manager.findOne(Stock, {where: {product: {id: product.id}, store: {id: fromStore.id}}});
+
+                        if(!stock || stock.quantity < dto.quantity){
+                            throw new BadRequestException('Le stock est insuffisant pour faire cette transaction');
+                        }
+
+                        stock.quantity -= dto.quantity;
+                        await queryRunner.manager.save(stock);
+
+                        const movement = queryRunner.manager.create(StockMovement,{
+                            product,
+                            fromStore,
+                            quantity : dto.quantity,
+                            reason : `Transfer sortant - ${dto.reason || ''}`,
+                        })
+
+                        const result = await queryRunner.manager.save(movement);
+                        await queryRunner.commitTransaction();
+                        return result;
+
+                   }catch(err){
+                        await queryRunner.rollbackTransaction();
+                        throw err;
+                   }finally{
+                        await queryRunner.release();
+                   }
+            }
+
+            async transfer (dto: TransferStockDto ){
+                if(dto.fromStoreId === dto.toStoreId){
+                    throw new BadRequestException('Le magasion source et destion doivent être différents');
+                }
+                    const queryRunner = this.dataSource.createQueryRunner();
+                    await queryRunner.connect();
+                    await queryRunner.startTransaction();
+
+                    try{
+                        const product = await queryRunner.manager.findOne(Product, {where: {id: dto.productId}});
+                        const fromStore = await queryRunner.manager.findOne(Store, {where: {id: dto.fromStoreId}});
+                        const toStore = await queryRunner.manager.findOne(Store, {where: {id: dto.toStoreId}});
+
+                        if(!product || !fromStore || !toStore) throw new NotFoundException ('Produit, magasin source ou destination introuvable');
+
+                        const sourceStock = await queryRunner.manager.findOne(Stock, {where: {product: {id: product.id}, store: {id: fromStore.id}}});
+
                         if(!sourceStock || sourceStock.quantity < dto.quantity){
-                            throw new BadRequestException('Vous n\'avez pas assez de stock pour effectuer ce transfert');
+                            throw new BadRequestException('le stock est insuffisant');
                         }
 
                         sourceStock.quantity -= dto.quantity;
                         await queryRunner.manager.save(sourceStock);
-                        //cherche le magasin destination
-                        let destinationStock = await queryRunner.manager.findOne(Stock, {
-                            where : { 
-                                product: {id: dto.productId},
-                                store: {id: dto.toStoreId},
-                            },
-                            relations : ['product', 'store']
-                        });
-                        //s'il n'existe pas, on le crée
-                        if(!destinationStock){
-                            destinationStock = queryRunner.manager.create(Stock,{
-                                product,
-                                strore: toStore,
-                                quantity: 0
-                            });
-                        }
 
-                        destinationStock.quantity += dto.quantity;
-                        await queryRunner.manager.save(destinationStock);
-                        //on crée une historique du transaction
+                        let destStore = await queryRunner.manager.findOne(Stock, {where: {product: {id: dto.productId}, store: {id: dto.toStoreId}}});
+
+                        if(!destStore) destStore= queryRunner.manager.create(Stock, {
+                            product,
+                            store: toStore,
+                            quantity : 0,
+                        })
+
+                        destStore.quantity += dto.quantity;
+                        await queryRunner.manager.save(destStore);
+
                         const movement = queryRunner.manager.create(StockMovement,{
                             product,
                             fromStore,
                             toStore,
-                            type: StockMovementType.TRANSFER,
-                            quantity: dto.quantity,
-                            reason: dto.reason
-                        });
+                            type : StockMovementType.TRANSFER,
+                            quantity : dto.quantity,
+                            reason : dto.reason || 'Transfer de stock',
+                        })
 
-                        const savedMovement = await queryRunner.manager.save(movement);
+                        const result = await queryRunner.manager.save(movement);
 
                         await queryRunner.commitTransaction();
-                        return savedMovement;
-                        
+                        return result;
 
-                } catch(error){
-                    await queryRunner.rollbackTransaction();
-                    throw error;
-                } finally{
-                    await queryRunner.release();
-                }
-                
+                    }catch(err){
+                        await queryRunner.rollbackTransaction();
+                        throw err;
+
+                    }finally{
+                        await queryRunner.release();
+                    }
             }
 }
