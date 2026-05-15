@@ -17,7 +17,7 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
 
             findAll(){
                 return this.dataSource.manager.find(StockMovement,{
-                    relations:['product','fromStoreId','toStoreId',],
+                    relations:['product','fromStore','toStore',],
                     order: {createdAt: 'DESC'},
                 });
             }

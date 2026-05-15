@@ -5,7 +5,7 @@ import {CreateStockOutDto} from './dto/create-stock-out.dto'
 import { TransferStockDto } from './dto/transfer-stock.dto';
 import { StockMovementsService } from './stock-movements.service';
 
-@Controller('stock-movements')
+@Controller('/stock-movements')
     export class StockMovementsController {
         constructor(private readonly stockMovementsService: StockMovementsService, ){}
 

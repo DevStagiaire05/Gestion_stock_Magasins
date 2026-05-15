@@ -4,7 +4,7 @@ import {CreateStoreDto} from './dto/create-store.dto';
 import {StoreService} from './store.service';
 import { UpdateStoreDto } from './dto/update-store.dto';
 
-@Controller('store')
+@Controller('stores')
     export class StoreController {
         constructor(private readonly storeService: StoreService){}
 
