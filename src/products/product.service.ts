@@ -37,7 +37,7 @@ export class ProductsService {
     }
 
     async update(id: string, dto: UpdateProductDto): Promise<Product>{
-        const product = await this.findOne(id);
+        const product = await this.findOne(id);    
         Object.assign(product,dto);
 
         return this.productRepository.save(product);

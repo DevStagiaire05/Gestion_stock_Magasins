@@ -29,7 +29,7 @@ import { StockMovement } from './stock-movements/entities/stock-movement.entity'
         database: config.get<string>('DB_NAME'),
         entities: [Product,Stock,Store,StockMovement],
         autoLoadEntities: true,
-        synchronize: config.get<string>('DB_SYNCHRONIZE')==='true',
+        synchronize: config.get<string>('DB_SYNCHRONIZE')?.trim() ==='true',
       }),
     }),
 

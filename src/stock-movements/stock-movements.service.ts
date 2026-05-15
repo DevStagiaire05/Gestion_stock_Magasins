@@ -76,7 +76,15 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
                         if(!product) throw new NotFoundException('Ce produit est introuvable dans le magasin');
                         if(!fromStore) throw new NotFoundException('Le magasin source est introuvable');
 
-                        const stock = await queryRunner.manager.findOne(Stock, {where: {product: {id: product.id}, store: {id: fromStore.id}}});
+                      const stock = await queryRunner.manager
+                            .getRepository(Stock)
+                            .createQueryBuilder('stock')
+                            .setLock('pessimistic_write')
+                            .innerJoin('stock.product', 'product')
+                            .innerJoin('stock.store', 'store')
+                            .where('product.id = :productId', { productId: product.id })
+                            .andWhere('store.id = :storeId', { storeId: fromStore.id })
+                            .getOne();
 
                         if(!stock || stock.quantity < dto.quantity){
                             throw new BadRequestException('Le stock est insuffisant pour faire cette transaction');
@@ -88,6 +96,7 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
                         const movement = queryRunner.manager.create(StockMovement,{
                             product,
                             fromStore,
+                            type : StockMovementType.OUT,
                             quantity : dto.quantity,
                             reason : `Transfer sortant - ${dto.reason || ''}`,
                         })
@@ -119,7 +128,15 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
 
                         if(!product || !fromStore || !toStore) throw new NotFoundException ('Produit, magasin source ou destination introuvable');
 
-                        const sourceStock = await queryRunner.manager.findOne(Stock, {where: {product: {id: product.id}, store: {id: fromStore.id}}});
+                        const sourceStock = await queryRunner.manager
+                            .getRepository(Stock)
+                            .createQueryBuilder('stock')
+                            .setLock('pessimistic_write')
+                            .innerJoin('stock.product', 'product')
+                            .innerJoin('stock.store', 'store')
+                            .where('product.id = :productId', { productId: product.id })
+                            .andWhere('store.id = :storeId', { storeId: fromStore.id })
+                            .getOne();
 
                         if(!sourceStock || sourceStock.quantity < dto.quantity){
                             throw new BadRequestException('le stock est insuffisant');
@@ -128,8 +145,16 @@ import {TransferStockDto} from './dto/transfer-stock.dto';
                         sourceStock.quantity -= dto.quantity;
                         await queryRunner.manager.save(sourceStock);
 
-                        let destStore = await queryRunner.manager.findOne(Stock, {where: {product: {id: dto.productId}, store: {id: dto.toStoreId}}});
-
+                        let destStore = await queryRunner.manager
+                            .getRepository(Stock)
+                            .createQueryBuilder('stock')
+                            .setLock('pessimistic_write')
+                            .innerJoin('stock.product', 'product')
+                            .innerJoin('stock.store', 'store')
+                            .where('product.id = :productId', { productId: product.id })
+                            .andWhere('store.id = :storeId', { storeId: toStore.id })
+                            .getOne();
+                            
                         if(!destStore) destStore= queryRunner.manager.create(Stock, {
                             product,
                             store: toStore,

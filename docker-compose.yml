@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=nooms7202
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
       - POSTGRES_DB=stock_management
     ports:
       - "5432:5432"
